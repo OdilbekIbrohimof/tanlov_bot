@@ -38,7 +38,7 @@ MAX_WINNERS = 50
 MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 # Oldindan tanlanganlar bo'limi uchun nomlar. Hammasi tanlov tasodifiy emasligini bildiradi.
 SPECIAL_LABELS = {
-    "tashkilotchi": "Tashkilotchi tanlovi",
+    "tashkilotchi": "",
     "hakamlar": "",
     "faol": "Eng faol a’zo (tashkilotchi tanlovi)",
 }
@@ -534,7 +534,7 @@ async def run_draw(message: Message, count: int, special_list: list[dict],
         # 1-bosqich
         await safe_edit(message, f"{head}🎯 G‘oliblar soni: {len(special_list) + len(winners)}\n\n"
                                  + ("🔍 Baza tekshirilmoqda..." if winners
-                                    else "⭐ Tashkilotchi tanlovi e’lon qilinmoqda..."))
+                                    else "⭐ G'oliblar e'lon qilinmoqda"))
         await asyncio.sleep(1.5)
 
         # 2-bosqich
