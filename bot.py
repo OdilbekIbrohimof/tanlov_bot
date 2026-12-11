@@ -38,9 +38,9 @@ MAX_WINNERS = 50
 MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
 # Oldindan tanlanganlar bo'limi uchun nomlar. Hammasi tanlov tasodifiy emasligini bildiradi.
 SPECIAL_LABELS = {
-    "tashkilotchi": "Tashkilotchi tomonidan taqdirlanganlar",
-    "hakamlar": "Hakamlar tanlovi",
-    "faol": "Eng faol a’zolar (tashkilotchi tanlovi)",
+    "tashkilotchi": "Tashkilotchi tanlovi",
+    "hakamlar": "",
+    "faol": "Eng faol a’zo (tashkilotchi tanlovi)",
 }
 
 log = logging.getLogger("tanlov-bot")
@@ -337,7 +337,7 @@ async def cb_clear(call: CallbackQuery):
 
 
 # ---------- Maxsus (ochiq e'lon qilinadigan) taqdirlanganlar
-@admin.message(Command("maxsus"))
+@admin.message(Command("maxsus", "maxsus2007"))
 async def special(message: Message, command: CommandObject):
     args = (command.args or "").strip()
     if args.lower() == "clear":
@@ -511,6 +511,11 @@ async def run_draw(message: Message, count: int, special_list: list[dict],
         return
 
     async with draw_lock:
+        # Avval tashkilotchi tanlaganlar o'rin oladi, ortib qolganlari navbatda qoladi
+        leftover = special_list[count:]
+        special_list = special_list[:count]
+        need = count - len(special_list)  # tasodifiy tanlanadigan o'rinlar
+
         taken_ids = {p["id"] for p in special_list if p.get("id")}
         taken_names = {p["username"].lower() for p in special_list if p.get("username")}
         pool = [
@@ -518,21 +523,22 @@ async def run_draw(message: Message, count: int, special_list: list[dict],
             if p.get("id") not in taken_ids
             and (p.get("username") or "").lower() not in taken_names
         ]
-        if not pool:
+        if not pool and not special_list:
             await safe_edit(message, "⚠️ Baza bo‘sh.", BACK)
             return
 
         total = len(pool)
-        winners = rng.sample(pool, min(count, total))
+        winners = rng.sample(pool, min(need, total))
         head = f"📢 <b>{escape(channel['title'])}</b>\n👥 Ishtirokchilar: {total}\n"
 
         # 1-bosqich
-        await safe_edit(message, f"{head}🎯 G‘oliblar soni: {len(winners)}\n\n"
-                                 "🔍 Baza tekshirilmoqda...")
+        await safe_edit(message, f"{head}🎯 G‘oliblar soni: {len(special_list) + len(winners)}\n\n"
+                                 + ("🔍 Baza tekshirilmoqda..." if winners
+                                    else "⭐ Tashkilotchi tanlovi e’lon qilinmoqda..."))
         await asyncio.sleep(1.5)
 
         # 2-bosqich
-        for step, emoji in enumerate(("🎰", "🎲", "⚡", "✨", "🔥"), 1):
+        for step, emoji in enumerate(("🎰", "🎲", "⚡", "✨", "🔥") if winners else (), 1):
             bar = "▓" * step + "░" * (5 - step)
             sample = "\n".join(f"➤ {nick(p)}" for p in rng.sample(pool, min(3, total)))
             await safe_edit(message, f"{head}\n{emoji} <b>Baraban aylanmoqda...</b>\n"
@@ -543,8 +549,8 @@ async def run_draw(message: Message, count: int, special_list: list[dict],
         if len(winners) > 1:
             lines: list[str] = []
             delay = 1.2 if len(winners) <= 10 else 0.8
-            for i, p in enumerate(winners, 1):
-                if i == len(winners):
+            for i, p in enumerate(winners, len(special_list) + 1):
+                if i == len(special_list) + len(winners):
                     await safe_edit(message, head + "\n" + "\n".join(lines[-15:])
                                     + "\n\n🥁 Oxirgi o‘rin aniqlanmoqda...")
                     await asyncio.sleep(2)
@@ -555,7 +561,7 @@ async def run_draw(message: Message, count: int, special_list: list[dict],
         # 4-bosqich
         DB["last_result"] = {"count": count, "special": special_list, "attempt": attempt,
                              "text": build_card(channel, total, winners, special_list, attempt)}
-        DB["special"] = []
+        DB["special"] = leftover
         save_data()
         card = DB["last_result"]["text"]
 
@@ -581,11 +587,15 @@ def build_card(channel: dict, total: int, winners: list[dict],
     ]
     if attempt > 1:
         lines.append(f"🔄 Qayta tanlov: {attempt}-urinish")
-    lines += ["", "🎉 <b>G‘OLIBLAR SHULAR:</b> (tasodifiy tanlov)"]
-    lines += [f"{place(i)} {i}. {link(p)}" for i, p in enumerate(winners, 1)]
-    if special_list:
-        lines += ["", f"⭐ <b>{special_label()}:</b>"]
-        lines += [f"• {link(p)}" for p in special_list]
+    note = "" if special_list else " (tasodifiy tanlov)"
+    lines += ["", f"🎉 <b>G‘OLIBLAR SHULAR:</b>{note}"]
+    # Avval tashkilotchi tanlaganlar (belgisi bilan), keyin tasodifiy g'oliblar
+    lines += [f"{place(i)} {i}. {link(p)} — ⭐ {special_label()}"
+              for i, p in enumerate(special_list, 1)]
+    lines += [f"{place(i)} {i}. {link(p)}"
+              for i, p in enumerate(winners, len(special_list) + 1)]
+    if special_list and winners:
+        lines += ["", "🎲 Belgisiz g‘oliblar tasodifiy tanlangan."]
     return "\n".join(lines)
 
 
