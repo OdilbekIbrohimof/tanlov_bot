@@ -590,12 +590,12 @@ def build_card(channel: dict, total: int, winners: list[dict],
     note = "" if special_list else " (tasodifiy tanlov)"
     lines += ["", f"🎉 <b>G‘OLIBLAR SHULAR:</b>{note}"]
     # Avval tashkilotchi tanlaganlar (belgisi bilan), keyin tasodifiy g'oliblar
-    lines += [f"{place(i)} {i}. {link(p)} — ⭐ {special_label()}"
+    lines += [f"{place(i)} {i}. {link(p)} —  {special_label()}"
               for i, p in enumerate(special_list, 1)]
     lines += [f"{place(i)} {i}. {link(p)}"
               for i, p in enumerate(winners, len(special_list) + 1)]
     if special_list and winners:
-        lines += ["", "🎲 Belgisiz g‘oliblar tasodifiy tanlangan."]
+        lines += ["", "🎲 "]
     return "\n".join(lines)
 
 
